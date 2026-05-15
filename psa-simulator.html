@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PSA鑑定 損益シミュレーター</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Noto+Sans+JP:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --red: #D0021B;
+    --black: #0A0A0A;
+    --white: #F5F5F0;
+    --gray: #1A1A1A;
+    --gray2: #2A2A2A;
+    --gray3: #3A3A3A;
+    --muted: #888;
+    --profit: #4ADE80;
+    --loss: #F87171;
+    --warning: #FBBF24;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--black); color: var(--white); font-family: 'Noto Sans JP', sans-serif; min-height: 100vh; }
+
+  header { background: var(--red); padding: 16px 20px; display: flex; align-items: center; gap: 12px; }
+  .psa-logo { font-family: 'Bebas Neue', sans-serif; font-size: 32px; color: white; letter-spacing: 2px; }
+  header h1 { font-size: 13px; font-weight: 400; color: rgba(255,255,255,0.85); letter-spacing: 0.05em; }
+
+  .container { max-width: 480px; margin: 0 auto; padding: 20px 16px 40px; }
+
+  .input-section { background: var(--gray); border-radius: 12px; padding: 20px; margin-bottom: 16px; border: 1px solid var(--gray3); }
+  .input-section h2 { font-size: 11px; letter-spacing: 0.15em; color: var(--muted); text-transform: uppercase; margin-bottom: 16px; }
+  .input-row { display: flex; flex-direction: column; gap: 12px; }
+  .input-group { display: flex; flex-direction: column; gap: 6px; }
+  label { font-size: 12px; color: var(--muted); }
+  .input-wrapper { position: relative; display: flex; align-items: center; }
+  .yen-symbol { position: absolute; left: 12px; color: var(--muted); font-size: 14px; font-weight: 600; }
+  input[type="number"] {
+    width: 100%; background: var(--gray2); border: 1px solid var(--gray3);
+    border-radius: 8px; padding: 12px 12px 12px 28px; color: var(--white);
+    font-size: 18px; font-family: 'Noto Sans JP', sans-serif; font-weight: 600;
+    outline: none; transition: border-color 0.2s; -moz-appearance: textfield;
+  }
+  input[type="number"]::-webkit-outer-spin-button,
+  input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; }
+  input[type="number"]:focus { border-color: var(--red); }
+  input[type="number"]::placeholder { color: var(--gray3); font-size: 14px; }
+
+  .summary-bar {
+    background: var(--gray); border-radius: 10px; padding: 14px 16px;
+    margin-bottom: 14px; display: flex; gap: 12px; border: 1px solid var(--gray3);
+  }
+  .summary-item { flex: 1; text-align: center; }
+  .summary-item .s-label { font-size: 10px; color: var(--muted); letter-spacing: 0.1em; margin-bottom: 4px; }
+  .summary-item .s-value { font-size: 15px; font-weight: 700; }
+
+  .plans-header { font-size: 11px; letter-spacing: 0.15em; color: var(--muted); text-transform: uppercase; margin-bottom: 10px; padding-left: 4px; }
+
+  .plan-card {
+    background: var(--gray); border-radius: 12px; padding: 16px;
+    margin-bottom: 10px; border: 1px solid var(--gray3); transition: border-color 0.2s;
+  }
+  .plan-card.profit    { border-left: 3px solid var(--profit); }
+  .plan-card.loss      { border-left: 3px solid var(--loss); }
+  .plan-card.breakeven { border-left: 3px solid var(--warning); }
+  .plan-card.stopped   { border-left: 3px solid var(--gray3); opacity: 0.4; }
+  .plan-card.ineligible{ border-left: 3px solid var(--gray3); opacity: 0.5; }
+
+  .plan-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; }
+  .plan-name { font-size: 14px; font-weight: 700; }
+  .plan-badge { font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 20px; white-space: nowrap; }
+  .badge-profit    { background: rgba(74,222,128,0.15); color: var(--profit); }
+  .badge-loss      { background: rgba(248,113,113,0.15); color: var(--loss); }
+  .badge-breakeven { background: rgba(251,191,36,0.15); color: var(--warning); }
+  .badge-ineligible{ background: rgba(100,100,100,0.15); color: var(--muted); }
+  .badge-stopped   { background: rgba(208,2,27,0.15); color: var(--red); }
+
+  .plan-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+  .plan-meta { display: flex; flex-direction: column; gap: 2px; }
+  .meta-label { font-size: 9px; color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; }
+  .meta-value { font-size: 13px; font-weight: 600; }
+  .meta-value.changed { color: var(--warning); }
+
+  .plan-profit-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding-top: 10px; border-top: 1px solid var(--gray3);
+  }
+  .profit-label { font-size: 11px; color: var(--muted); }
+  .profit-amount { font-size: 20px; font-weight: 700; }
+  .profit-amount.pos  { color: var(--profit); }
+  .profit-amount.neg  { color: var(--loss); }
+  .profit-amount.zero { color: var(--warning); }
+  .profit-rate { font-size: 11px; margin-left: 6px; opacity: 0.8; }
+
+
+
+  .return-date { font-size: 12px; color: var(--muted); margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--gray3); display: flex; justify-content: space-between; align-items: center; }
+  .return-date .rd-label { font-size: 10px; }
+  .return-date .rd-value { font-size: 14px; font-weight: 700; color: var(--white); }
+
+  .change-note    { font-size: 10px; color: var(--warning); margin-top: 6px; }
+  .stopped-note   { font-size: 11px; color: var(--red); margin-top: 4px; }
+  .ineligible-note{ font-size: 10px; color: var(--muted); margin-top: 4px; }
+  .extra-note     { font-size: 10px; color: var(--muted); margin-top: 4px; }
+
+  .empty-state { text-align: center; padding: 40px 20px; color: var(--muted); font-size: 13px; line-height: 1.8; }
+  .empty-state .big { font-size: 32px; margin-bottom: 8px; }
+
+  .footnote { font-size: 10px; color: var(--muted); text-align: center; margin-top: 20px; line-height: 1.7; padding: 0 8px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="psa-logo">PSA</div>
+  <h1>鑑定 損益シミュレーター &nbsp;2026.5.15改定対応</h1>
+</header>
+
+<div class="container">
+  <div class="input-section">
+    <h2>カード情報を入力</h2>
+    <div class="input-row">
+      <div class="input-group">
+        <label>取得原価（仕入れ値）</label>
+        <div class="input-wrapper">
+          <span class="yen-symbol">¥</span>
+          <input type="number" id="cost" placeholder="例：5000" min="0">
+        </div>
+      </div>
+      <div class="input-group">
+        <label>想定売値（鑑定後）</label>
+        <div class="input-wrapper">
+          <span class="yen-symbol">¥</span>
+          <input type="number" id="price" placeholder="例：30000" min="0">
+        </div>
+      </div>
+      <div class="input-group">
+        <label>発送日</label>
+        <div style="position:relative;">
+          <input type="date" id="shipdate" style="position:absolute;top:0;left:0;width:100%;height:100%;opacity:0;cursor:pointer;z-index:2;">
+          <div id="shipdate-display" style="width:100%;background:var(--gray2);border:1px solid var(--gray3);border-radius:8px;padding:12px;color:var(--white);font-size:18px;font-family:'Noto Sans JP',sans-serif;font-weight:600;min-height:50px;display:flex;align-items:center;">今日</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="summary" style="display:none">
+    <div class="summary-bar">
+      <div class="summary-item">
+        <div class="s-label">仕入れ値</div>
+        <div class="s-value" id="s-cost">—</div>
+      </div>
+      <div class="summary-item">
+        <div class="s-label">想定売値</div>
+        <div class="s-value" id="s-price">—</div>
+      </div>
+      <div class="summary-item">
+        <div class="s-label">粗利</div>
+        <div class="s-value" id="s-gross">—</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="plans-header">プラン別 損益</div>
+  <div id="plans-container">
+    <div class="empty-state">
+      <div class="big">📊</div>
+      取得原価と想定売値を<br>入力してください
+    </div>
+  </div>
+
+  <div class="footnote">
+    ※ 2026年5月15日 AM2:30より新料金・新納期が適用されています。<br>
+    ※ バリュー・バルク・プラス・マックスは現在受付停止中。<br>
+    ※ 送料・手数料は含まれていません。
+  </div>
+</div>
+
+<script>
+const PLANS = [
+  { name:"バリュー・バルク",        fee:3980,    days:120, weeks:24, maxDeclare:80000,    stopped:true },
+  { name:"バリュー",                fee:4980,    days:160, weeks:32, maxDeclare:80000,    stopped:false, changed:"納期 90→160営業日" },
+  { name:"バリュー・プラス",         fee:7980,    days:60,  weeks:12, maxDeclare:80000,    stopped:true },
+  { name:"バリュー・マックス",       fee:8980,    days:40,  weeks:8,  maxDeclare:150000,   stopped:true },
+  { name:"レギュラー",              fee:11980,   days:60,  weeks:12, maxDeclare:250000,   stopped:false, changed:"納期 30→60営業日" },
+  { name:"エクスプレス",            fee:22980,   days:25,  weeks:5,  maxDeclare:400000,   stopped:false },
+  { name:"スーパー・エクスプレス",   fee:44980,   days:25,  weeks:5,  maxDeclare:750000,   stopped:false },
+  { name:"ウォーク・スルー 🆕",     fee:89980,   days:25,  weeks:5,  maxDeclare:1500000,  stopped:false },
+  { name:"プレミアム1 🆕",          fee:149980,  days:25,  weeks:5,  maxDeclare:4000000,  stopped:false },
+  { name:"プレミアム2 🆕",          fee:299980,  days:25,  weeks:5,  maxDeclare:8000000,  stopped:false },
+  { name:"プレミアム3 🆕",          fee:449980,  days:25,  weeks:5,  maxDeclare:15000000, stopped:false },
+  { name:"プレミアム5 🆕",          fee:749980,  days:25,  weeks:5,  maxDeclare:35000000, stopped:false },
+  { name:"プレミアム10 🆕",         fee:1499980, days:15,  weeks:3,  maxDeclare:null,     stopped:false, note:"¥35,000,001以上のカード向け" },
+];
+
+function fmt(n)  { return '¥' + Math.abs(n).toLocaleString('ja-JP'); }
+function fmtS(n) { return (n>=0?'+':'-')+'¥'+Math.abs(n).toLocaleString('ja-JP'); }
+
+// 営業日を加算（土日スキップ）
+function addBusinessDays(date, n) {
+  let d = new Date(date);
+  let added = 0;
+  while (added < n) {
+    d.setDate(d.getDate() + 1);
+    if (d.getDay() !== 0 && d.getDay() !== 6) added++;
+  }
+  return d;
+}
+
+function fmtDate(d) {
+  const days = ['日','月','火','水','木','金','土'];
+  return `${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日（${days[d.getDay()]}）`;
+}
+
+function getShipDate() {
+  const val = document.getElementById('shipdate').value;
+  if (val) return new Date(val + 'T00:00:00');
+  return new Date();
+}
+
+function renderCard(p, cost, price) {
+  const ineligible = p.maxDeclare !== null && price > p.maxDeclare;
+  const net = (price - cost) - p.fee;
+  const roi = price > 0 ? ((net / price)*100).toFixed(1) : null;
+
+  let cardClass='', badgeClass='badge-ineligible', badgeText='—';
+  if (p.stopped) {
+    cardClass='stopped'; badgeClass='badge-stopped'; badgeText='受付停止';
+  } else if (ineligible) {
+    cardClass='ineligible'; badgeText='申込不可';
+  } else if (price>0 && cost>0) {
+    if (net>0)      { cardClass='profit';    badgeClass='badge-profit';    badgeText='黒字'; }
+    else if (net<0) { cardClass='loss';      badgeClass='badge-loss';      badgeText='赤字'; }
+    else            { cardClass='breakeven'; badgeClass='badge-breakeven'; badgeText='損益ゼロ'; }
+  }
+
+  const pc = net>0?'pos':net<0?'neg':'zero';
+  const weeksHtml = p.changed
+    ? `<span class="meta-value changed">${p.weeks}週間</span>`
+    : `<span class="meta-value">${p.weeks}週間</span>`;
+  const declareStr = p.maxDeclare ? fmt(p.maxDeclare) : '個別対応';
+
+  // 返却予定日（発送日 + 5営業日 + プラン営業日）
+  const shipDate = getShipDate();
+  const totalBizDays = 5 + p.days;
+  const returnDate = addBusinessDays(shipDate, totalBizDays);
+  const returnDateStr = fmtDate(returnDate);
+
+  return `
+  <div class="plan-card ${cardClass}">
+    <div class="plan-top">
+      <div class="plan-name">${p.name}</div>
+      <span class="plan-badge ${badgeClass}">${badgeText}</span>
+    </div>
+    <div class="plan-row">
+      <div class="plan-meta"><span class="meta-label">鑑定料</span><span class="meta-value">${fmt(p.fee)}</span></div>
+      <div class="plan-meta"><span class="meta-label">納期（目安）</span>${weeksHtml}</div>
+      <div class="plan-meta"><span class="meta-label">申告上限</span><span class="meta-value">${declareStr}</span></div>
+    </div>
+    ${p.changed ? `<div class="change-note">⚠️ ${p.changed}</div>` : ''}
+    ${!p.stopped && !ineligible && price>0 && cost>0 ? `
+    <div class="plan-profit-row">
+      <span class="profit-label">鑑定後 純利益</span>
+      <span>
+        <span class="profit-amount ${pc}">${fmtS(net)}</span>
+        ${roi!==null?`<span class="profit-rate ${pc}">(ROI ${roi}%)</span>`:''}
+      </span>
+    </div>` : ''}
+    ${!p.stopped ? `
+    <div class="return-date">
+      <span class="rd-label">📦 返却目安（発送日+5営業日+納期）</span>
+      <span class="rd-value">${returnDateStr}</span>
+    </div>` : ''}
+    ${p.stopped ? `<div class="stopped-note">🚫 現在受付停止中</div>` : ''}
+    ${!p.stopped && ineligible ? `<div class="ineligible-note">⚠️ 想定売値が申告上限 ${declareStr} を超えています</div>` : ''}
+    ${p.note ? `<div class="extra-note">📌 ${p.note}</div>` : ''}
+  </div>`;
+}
+
+function render() {
+  const cost  = parseInt(document.getElementById('cost').value)  || 0;
+  const price = parseInt(document.getElementById('price').value) || 0;
+  const container = document.getElementById('plans-container');
+  const summary   = document.getElementById('summary');
+
+  if (!cost && !price) {
+    // 発送日だけ入力されていたら日付だけ表示
+    const shipVal = document.getElementById('shipdate').value;
+    if (shipVal) {
+      container.innerHTML = PLANS.map(p => renderCard(p, 0, 0)).join('');
+    } else {
+      container.innerHTML = `<div class="empty-state"><div class="big">📊</div>取得原価と想定売値を<br>入力してください</div>`;
+    }
+    summary.style.display = 'none';
+    return;
+  }
+
+  const gross = price - cost;
+  summary.style.display = 'block';
+  document.getElementById('s-cost').textContent  = cost  ? fmt(cost)  : '—';
+  document.getElementById('s-price').textContent = price ? fmt(price) : '—';
+  const ge = document.getElementById('s-gross');
+  if (price && cost) {
+    ge.textContent = fmtS(gross);
+    ge.style.color = gross>0?'var(--profit)':gross<0?'var(--loss)':'var(--warning)';
+  } else { ge.textContent='—'; ge.style.color=''; }
+
+  container.innerHTML = PLANS.map(p => renderCard(p, cost, price)).join('');
+}
+
+document.getElementById('cost').addEventListener('input', render);
+document.getElementById('price').addEventListener('input', render);
+document.getElementById('shipdate').addEventListener('change', () => { updateDateDisplay(); render(); });
+
+// 今日の日付をデフォルトセット
+const today = new Date();
+const yyyy = today.getFullYear();
+const mm = String(today.getMonth()+1).padStart(2,'0');
+const dd = String(today.getDate()).padStart(2,'0');
+document.getElementById('shipdate').value = `${yyyy}-${mm}-${dd}`;
+updateDateDisplay();
+render();
+
+function updateDateDisplay() {
+  const val = document.getElementById('shipdate').value;
+  const disp = document.getElementById('shipdate-display');
+  if (val) {
+    const d = new Date(val + 'T00:00:00');
+    const days = ['日','月','火','水','木','金','土'];
+    disp.textContent = `${d.getFullYear()}/${String(d.getMonth()+1).padStart(2,'0')}/${String(d.getDate()).padStart(2,'0')}（${days[d.getDay()]}）`;
+  } else {
+    disp.textContent = '今日';
+  }
+}
+</script>
+</body>
+</html>
